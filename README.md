@@ -1,8 +1,11 @@
 > **This is LearnHarness Mobile**, a fork of [amosblomqvist/learnharness](https://github.com/amosblomqvist/learnharness)
-> that adds a **beta iOS companion app**. LearnHarness keeps running on your computer
-> (`npm run companion`), and the iPhone/iPad app pairs with it over your network.
-> **Install it for free: [step-by-step guide](docs/ios-install.md)**. Download the app from the
-> [ios-beta release](https://github.com/xtreaptor/learnharness-mobile/releases/tag/ios-beta).
+> that adds **beta companion apps for iPhone/iPad and Android**. LearnHarness keeps running
+> on your computer (`npm run companion`), and the phone app pairs with it over your network.
+> - **iPhone/iPad:** [free install guide](docs/ios-install.md), with the app on the
+>   [ios-beta release](https://github.com/xtreaptor/learnharness-mobile/releases/tag/ios-beta)
+> - **Android:** [install guide](docs/android-install.md), with the APK on the
+>   [android-beta release](https://github.com/xtreaptor/learnharness-mobile/releases/tag/android-beta)
+>
 > Security notes, building and TestFlight are in [docs/ios-companion.md](docs/ios-companion.md).
 > The rest of this README is upstream's.
 

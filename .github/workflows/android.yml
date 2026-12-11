@@ -1,0 +1,97 @@
+name: Android beta
+
+# Builds the Android companion app (mobile/) as an installable APK.
+#  - Every push/PR touching mobile/: APK kept as a run artifact.
+#  - Manual run with "publish" checked: also put it on the android-beta pre-release.
+# Signed with the permanent key from the ANDROID_KEYSTORE_* secrets when they
+# exist (scripts/android-signing-setup.ps1), so updates install over the old app.
+# Without them it falls back to a throwaway debug key: updates then need an
+# uninstall first.
+
+on:
+  push:
+    branches: [main]
+    paths: ["mobile/**", "!mobile/ios/**", ".github/workflows/android.yml"]
+  pull_request:
+    paths: ["mobile/**", "!mobile/ios/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the APK to the android-beta pre-release"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # only used by the optional release step
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npx cap sync android
+      - name: Load the signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "LH_ANDROID_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+            echo "LH_ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "Signing with the permanent release key."
+          else
+            echo "::warning::No ANDROID_KEYSTORE_* secrets: signing with a throwaway debug key. Updates will need an uninstall first. See docs/android-install.md."
+          fi
+      - name: Build APK
+        working-directory: mobile/android
+        env:
+          LH_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/LearnHarnessBeta.apk"
+          ls -lh "$GITHUB_WORKSPACE/LearnHarnessBeta.apk"
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LearnHarnessBeta-apk
+          path: LearnHarnessBeta.apk
+          retention-days: 30
+      - name: Publish to the android-beta pre-release
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="Build ${{ github.run_number }} of the Android companion app (commit ${GITHUB_SHA::7}). Install it on your phone; see docs/android-install.md."
+          if gh release view android-beta >/dev/null 2>&1; then
+            gh release upload android-beta LearnHarnessBeta.apk --clobber
+            gh release edit android-beta --notes "$notes" --target "$GITHUB_SHA"
+          else
+            gh release create android-beta LearnHarnessBeta.apk --prerelease --title "Android beta" --notes "$notes" --target "$GITHUB_SHA"
+          fi

@@ -10,9 +10,9 @@ name: iOS beta
 on:
   push:
     branches: [main]
-    paths: ["mobile/**", ".github/workflows/ios.yml"]
+    paths: ["mobile/**", "!mobile/android/**", ".github/workflows/ios.yml"]
   pull_request:
-    paths: ["mobile/**", ".github/workflows/ios.yml"]
+    paths: ["mobile/**", "!mobile/android/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
     inputs:
       publish:

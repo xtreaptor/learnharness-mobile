@@ -9,5 +9,8 @@
 		"contentInset": "always",
 		"scheme": "LearnHarness",
 		"limitsNavigationsToAppBoundDomains": false
+	},
+	"android": {
+		"allowMixedContent": true
 	}
 }
