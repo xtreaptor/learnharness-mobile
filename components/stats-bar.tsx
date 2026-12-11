@@ -212,7 +212,9 @@ export function StatsBar({
 			    meter expand into the row's free width; justify-center keeps the
 			    lone idle mic button visually centered. */}
 			{dictationSlot && (
-				<div className="flex min-w-0 flex-1 items-center justify-center">{dictationSlot}</div>
+				// Mobile fork: hidden on phones. iOS and Android only allow the
+				// microphone on HTTPS pages, and the companion server is plain HTTP.
+				<div className="flex min-w-0 flex-1 items-center justify-center max-sm:hidden">{dictationSlot}</div>
 			)}
 			{/* The model + thinking control — one controller for the conversation
 			    agents (prober/teacher); the record's `turns` above still folds
