@@ -8,3 +8,7 @@ DerivedData/
 .swiftpm/config/registries.json
 .swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata
 .netrc
+
+# Recreated by 'npx cap sync ios' (links into mobile/node_modules). Not committed:
+# a dangling link breaks the main app's Next.js build when mobile/ isn't installed.
+/symlinks/
