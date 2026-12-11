@@ -1,9 +1,8 @@
 name: CI
 
+# Mobile fork: manual only. Upstream's suite includes a macOS job that would
+# queue for the same scarce macOS runners as the iOS beta build on every push.
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:
