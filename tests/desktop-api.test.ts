@@ -53,7 +53,26 @@ test("all methods fail closed for desktop missing/wrong secret; API-only matcher
 	}
 	assert(desktopAPIAuthorized(new Headers({ [HEADER]: secret }), { LH_DESKTOP_SERVER: "1", LH_DESKTOP_API_SECRET: secret }));
 	for (const pathname of ["/api/events", "/api/chat", "/api/settings/models", "/api/chats/scratch/markdown"]) assert(unstable_doesProxyMatch({ config, nextConfig: {}, url: origin + pathname }));
-	assert(!unstable_doesProxyMatch({ config, nextConfig: {}, url: origin + "/chat/new" }));
+	// Mobile fork: pages now match too (for companion-mode pairing), but outside
+	// companion mode the proxy passes them through untouched, desktop included.
+	assert(unstable_doesProxyMatch({ config, nextConfig: {}, url: origin + "/chat/new" }));
+	for (const pathname of ["/_next/static/chunks/app.js", "/companion"]) assert(!unstable_doesProxyMatch({ config, nextConfig: {}, url: origin + pathname }), pathname);
+	{
+		const saved = { marker: process.env.LH_DESKTOP_SERVER, secret: process.env.LH_DESKTOP_API_SECRET, token: process.env.LH_COMPANION_TOKEN };
+		try {
+			delete process.env.LH_COMPANION_TOKEN;
+			process.env.LH_DESKTOP_SERVER = "1";
+			process.env.LH_DESKTOP_API_SECRET = secret;
+			assert.equal(proxy(new NextRequest(origin + "/chat/new")).headers.get("x-middleware-next"), "1", "desktop pages pass through");
+			delete process.env.LH_DESKTOP_SERVER;
+			delete process.env.LH_DESKTOP_API_SECRET;
+			assert.equal(proxy(new NextRequest(origin + "/chat/new")).headers.get("x-middleware-next"), "1", "browser-only pages pass through");
+		} finally {
+			if (saved.marker === undefined) delete process.env.LH_DESKTOP_SERVER; else process.env.LH_DESKTOP_SERVER = saved.marker;
+			if (saved.secret === undefined) delete process.env.LH_DESKTOP_API_SECRET; else process.env.LH_DESKTOP_API_SECRET = saved.secret;
+			if (saved.token === undefined) delete process.env.LH_COMPANION_TOKEN; else process.env.LH_COMPANION_TOKEN = saved.token;
+		}
+	}
 	const originalMarker = process.env.LH_DESKTOP_SERVER;
 	const originalSecret = process.env.LH_DESKTOP_API_SECRET;
 	try {

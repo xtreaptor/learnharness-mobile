@@ -61,6 +61,63 @@ export function apiRequestRefusal(request: Request, env: Record<string, string |
 	if (!desktopAPIAuthorized(request.headers, env)) return "Desktop API access requires the trusted LearnHarness window.";
 }
 
+/* ── Companion pairing (mobile fork) ──────────────────────────────────────
+ * Browser-only mode has no login. Companion mode (LH_COMPANION_TOKEN set,
+ * started by `npm run companion`) adds one shared pairing code so the server
+ * can listen on the LAN for the iOS companion app. Every page and API request
+ * must then carry the code in the HttpOnly pairing cookie (set by /companion)
+ * or the x-learnharness-companion header. Unset = upstream behavior. The
+ * desktop path (per-launch secret) is untouched. */
+
+export const COMPANION_COOKIE = "lh_companion";
+export const COMPANION_HEADER = "x-learnharness-companion";
+/** Normalized pairing codes shorter than this are refused (fail closed). */
+export const COMPANION_MIN_LENGTH = 20;
+
+/** Codes are shown grouped (ABCD-EFGH-…); accept any spacing, dashes or case. */
+export function normalizePairingCode(code: string): string {
+	return code.replace(/[\s-]/g, "").toUpperCase();
+}
+
+/** True when this browser-only server requires pairing. */
+export function companionMode(env: Record<string, string | undefined> = process.env): boolean {
+	return browserOnlyMode(env) && Boolean(env.LH_COMPANION_TOKEN);
+}
+
+function readCookie(header: string | null, name: string): string | undefined {
+	if (!header) return;
+	for (const part of header.split(";")) {
+		const eq = part.indexOf("=");
+		if (eq < 0) continue;
+		if (part.slice(0, eq).trim() !== name) continue;
+		try {
+			return decodeURIComponent(part.slice(eq + 1).trim());
+		} catch {
+			return;
+		}
+	}
+}
+
+/** Constant-time check of a supplied pairing code against LH_COMPANION_TOKEN. */
+export function pairingCodeMatches(supplied: string | undefined | null, env: Record<string, string | undefined> = process.env): boolean {
+	const expected = normalizePairingCode(env.LH_COMPANION_TOKEN ?? "");
+	if (expected.length < COMPANION_MIN_LENGTH || !supplied) return false;
+	const actual = Buffer.from(normalizePairingCode(supplied));
+	const wanted = Buffer.from(expected);
+	return actual.length === wanted.length && timingSafeEqual(actual, wanted);
+}
+
+/** Refusal for an unpaired request in companion mode; undefined otherwise. */
+export function companionRefusal(request: Request, env: Record<string, string | undefined> = process.env): string | undefined {
+	if (!companionMode(env)) return;
+	if (normalizePairingCode(env.LH_COMPANION_TOKEN ?? "").length < COMPANION_MIN_LENGTH) {
+		return "Companion mode is misconfigured: LH_COMPANION_TOKEN is too short.";
+	}
+	const supplied = request.headers.get(COMPANION_HEADER) ?? readCookie(request.headers.get("cookie"), COMPANION_COOKIE);
+	if (pairingCodeMatches(supplied, env)) return;
+	return "This device is not paired with LearnHarness. Open /companion to pair it.";
+}
+
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /** Browser-only API gate: a Host check against DNS rebinding and a
@@ -70,6 +127,8 @@ export function browserAPIRefusal(request: Request, env: Record<string, string |
 	if (!browserHostAllowed(request.headers.get("host") ?? new URL(request.url).host, env)) {
 		return "This host name is not allowed. Use localhost or an IP address, or add the name to LH_ALLOWED_HOSTS.";
 	}
+	const unpaired = companionRefusal(request, env);
+	if (unpaired) return unpaired;
 	if (READ_METHODS.has(request.method.toUpperCase())) return;
 	const site = request.headers.get("sec-fetch-site");
 	const origin = request.headers.get("origin");

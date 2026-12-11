@@ -1,0 +1,13 @@
+{
+	"appId": "io.github.xtreaptor.learnharness",
+	"appName": "LearnHarness Beta",
+	"webDir": "www",
+	"server": {
+		"allowNavigation": ["*"]
+	},
+	"ios": {
+		"contentInset": "always",
+		"scheme": "LearnHarness",
+		"limitsNavigationsToAppBoundDomains": false
+	}
+}

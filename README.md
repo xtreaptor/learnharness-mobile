@@ -1,3 +1,9 @@
+> **This is LearnHarness Mobile**, a fork of [amosblomqvist/learnharness](https://github.com/amosblomqvist/learnharness)
+> that adds a **beta iOS companion app**. LearnHarness keeps running on your computer
+> (`npm run companion`), and the iPhone/iPad app pairs with it over your network.
+> See **[docs/ios-companion.md](docs/ios-companion.md)** for setup, security notes,
+> and TestFlight builds. The rest of this README is upstream's.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/lh_banner_dark.png">

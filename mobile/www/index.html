@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>LearnHarness Beta</title>
+<style>
+	:root { font-family: -apple-system, system-ui, sans-serif; color-scheme: light dark; --accent: #2f6fed; }
+	* { box-sizing: border-box; }
+	body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px; padding-top: max(24px, env(safe-area-inset-top)); }
+	main { width: 100%; max-width: 400px; }
+	h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+	.beta { font-size: .75rem; font-weight: 600; color: var(--accent); border: 1px solid currentColor; border-radius: 6px; padding: 1px 6px; vertical-align: middle; margin-left: 6px; }
+	p { line-height: 1.45; opacity: .8; margin: .5rem 0 1rem; }
+	label { display: block; font-size: .85rem; font-weight: 600; margin: 1rem 0 .35rem; }
+	input { width: 100%; font: inherit; font-size: 1.05rem; padding: 12px; border-radius: 10px; border: 1px solid #8886; background: transparent; }
+	#code { letter-spacing: .06em; text-transform: uppercase; }
+	button { width: 100%; margin-top: 1rem; font: inherit; font-size: 1rem; font-weight: 600; padding: 13px; border-radius: 10px; border: 0; background: var(--accent); color: #fff; }
+	button.secondary { background: transparent; color: var(--accent); border: 1px solid #8886; }
+	.hint { font-size: .85rem; opacity: .65; }
+	.err { color: #d33; opacity: 1; }
+	[hidden] { display: none !important; }
+	code { font-size: .9em; }
+</style>
+</head>
+<body>
+<main>
+	<section id="connecting" hidden>
+		<h1>LearnHarness<span class="beta">BETA</span></h1>
+		<p id="connecting-text">Connecting…</p>
+		<button class="secondary" id="change">Change server</button>
+	</section>
+
+	<section id="setup" hidden>
+		<h1>LearnHarness<span class="beta">BETA</span></h1>
+		<p>This app connects to LearnHarness running on your computer. On that computer, run <code>npm run companion</code> and enter what it prints.</p>
+		<form id="pair">
+			<label for="server">Server address</label>
+			<input id="server" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="http://192.168.1.20:3000" required>
+			<label for="code">Pairing code</label>
+			<input id="code" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD-EFGH-…" required>
+			<p id="error" class="err" hidden></p>
+			<button type="submit">Pair and connect</button>
+		</form>
+		<p class="hint">Use a network you trust, or Tailscale. To change servers later, reopen the app and tap “Change server” while it connects.</p>
+	</section>
+</main>
+
+<script>
+	const KEY = "lh.server";
+	const DELAY_MS = 2000;
+	const $ = (id) => document.getElementById(id);
+	let timer;
+
+	function normalizeServer(raw) {
+		let text = raw.trim();
+		if (!/^https?:\/\//i.test(text)) text = `http://${text}`;
+		const url = new URL(text);
+		if (url.username || url.password || url.search || url.hash) throw new Error("Enter just the address, like http://192.168.1.20:3000");
+		return url.origin;
+	}
+
+	// Native HTTP (no CORS/mixed-content limits) when the Capacitor bridge has it.
+	async function reachable(server) {
+		const http = window.Capacitor?.Plugins?.CapacitorHttp;
+		if (!http) return true;
+		try {
+			const res = await Promise.race([
+				http.get({ url: `${server}/companion`, connectTimeout: 4000, readTimeout: 4000 }),
+				new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 5000)),
+			]);
+			return typeof res?.status === "number";
+		} catch {
+			return false;
+		}
+	}
+
+	function showSetup(error) {
+		clearTimeout(timer);
+		$("connecting").hidden = true;
+		$("setup").hidden = false;
+		$("server").value = localStorage.getItem(KEY) ?? "";
+		$("error").hidden = !error;
+		$("error").textContent = error ?? "";
+	}
+
+	async function connect(server) {
+		$("setup").hidden = true;
+		$("connecting").hidden = false;
+		$("connecting-text").textContent = `Connecting to ${server}…`;
+		timer = setTimeout(async () => {
+			if (!(await reachable(server))) {
+				showSetup(`Can't reach ${server}. Is \`npm run companion\` running, and is this phone on the same network?`);
+				return;
+			}
+			// The paired cookie lives on the server's origin; an expired or
+			// reset pairing lands on the server's own /companion form.
+			location.href = `${server}/`;
+		}, DELAY_MS);
+	}
+
+	$("change").addEventListener("click", () => showSetup());
+
+	$("pair").addEventListener("submit", async (event) => {
+		event.preventDefault();
+		let server;
+		try {
+			server = normalizeServer($("server").value);
+		} catch (error) {
+			showSetup(error.message || "That address doesn't look right.");
+			return;
+		}
+		if (!(await reachable(server))) {
+			showSetup(`Can't reach ${server}. Is \`npm run companion\` running, and is this phone on the same network?`);
+			return;
+		}
+		localStorage.setItem(KEY, server);
+		// A top-level form POST: the server checks the code, sets its HttpOnly
+		// pairing cookie and redirects to the app.
+		const form = document.createElement("form");
+		form.method = "post";
+		form.action = `${server}/companion`;
+		const field = document.createElement("input");
+		field.type = "hidden";
+		field.name = "code";
+		field.value = $("code").value;
+		form.append(field);
+		document.body.append(form);
+		form.submit();
+	});
+
+	const saved = localStorage.getItem(KEY);
+	if (saved) connect(saved);
+	else showSetup();
+</script>
+</body>
+</html>
