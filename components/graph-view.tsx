@@ -888,7 +888,9 @@ export function GraphChromeRow({
 							className="flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent"
 						>
 							<ListTreeIcon className="size-3" />
-							Chains
+							{/* Mobile fork: icon-only on phones, so the row fits and
+							    the sidebar toggle stays visible. */}
+							<span className="max-sm:sr-only">Chains</span>
 						</button>
 					</Hint>
 				</div>

@@ -835,8 +835,23 @@ function SessionsSidebar() {
 	});
 
 	return (
+		<>
+		{/* Mobile fork: below the sm breakpoint (PHONE_MAX_WIDTH) the open
+		    sidebar floats over the page as a drawer instead of squeezing it,
+		    and tapping the dimmed page beside it closes it. */}
+		{open && (
+			<button
+				type="button"
+				aria-label="Close sidebar"
+				onClick={toggle}
+				className="fixed inset-0 z-40 bg-black/50 sm:hidden"
+			/>
+		)}
 		<aside
-			className={cn("sidebar-motion shrink-0 overflow-hidden duration-200", open ? "w-72" : "w-0")}
+			className={cn(
+				"sidebar-motion shrink-0 overflow-hidden duration-200 max-sm:fixed max-sm:inset-y-0 max-sm:left-0 max-sm:z-50",
+				open ? "w-72" : "w-0",
+			)}
 			aria-hidden={!open}
 		>
 			<div className="flex h-full w-72 flex-col border-r bg-background">
@@ -1203,7 +1218,8 @@ function SessionsSidebar() {
 					}}
 					onDeleted={onFolderDeleted}
 				/>
-			</aside>
+		</aside>
+		</>
 	);
 }
 
