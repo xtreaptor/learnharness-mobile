@@ -1,7 +1,9 @@
 name: iOS beta
 
 # Builds the iOS companion app (mobile/) on GitHub's macOS runners.
-#  - Every push/PR touching mobile/: unsigned simulator build (proves it compiles).
+#  - Every push/PR touching mobile/: unsigned device IPA, kept as a run artifact,
+#    for sideloading with AltStore/SideStore (free Apple ID).
+#  - Manual run with "publish" checked: also put that IPA on the ios-beta pre-release.
 #  - Manual run with "testflight" checked: signed archive uploaded to TestFlight.
 #    Needs the secrets listed in docs/ios-companion.md.
 
@@ -13,6 +15,10 @@ on:
     paths: ["mobile/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
     inputs:
+      publish:
+        description: "Publish the unsigned IPA to the ios-beta pre-release"
+        type: boolean
+        default: true
       testflight:
         description: "Sign and upload to TestFlight"
         type: boolean
@@ -26,10 +32,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  simulator:
-    name: Simulator build (unsigned)
+  ipa:
+    name: Unsigned IPA (for sideloading)
     runs-on: macos-latest
     timeout-minutes: 30
+    permissions:
+      contents: write # only used by the optional release step
     defaults:
       run:
         working-directory: mobile
@@ -42,22 +50,49 @@ jobs:
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci
       - run: npx cap sync ios
-      - name: Build for the iOS Simulator
+      - name: Archive for devices without signing
         run: |
-          xcodebuild build \
+          xcodebuild archive \
             -project ios/App/App.xcodeproj \
             -scheme App \
-            -configuration Debug \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO | tail -n 40
-          test -d build/Build/Products/Debug-iphonesimulator/App.app
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" | tail -n 40
+      - name: Package IPA
+        run: |
+          app="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app"
+          test -d "$app"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/LearnHarnessBeta-unsigned.ipa" Payload)
+          ls -lh "$GITHUB_WORKSPACE/LearnHarnessBeta-unsigned.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LearnHarnessBeta-unsigned-ipa
+          path: LearnHarnessBeta-unsigned.ipa
+          retention-days: 30
+      - name: Publish to the ios-beta pre-release
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="Unsigned build ${{ github.run_number }} of the iOS companion app (commit ${GITHUB_SHA::7}). Sideload it with AltStore or SideStore; see docs/ios-companion.md."
+          if gh release view ios-beta >/dev/null 2>&1; then
+            gh release upload ios-beta LearnHarnessBeta-unsigned.ipa --clobber
+            gh release edit ios-beta --notes "$notes" --target "$GITHUB_SHA"
+          else
+            gh release create ios-beta LearnHarnessBeta-unsigned.ipa --prerelease --title "iOS beta (sideload)" --notes "$notes" --target "$GITHUB_SHA"
+          fi
 
   testflight:
     name: TestFlight upload
     if: github.event_name == 'workflow_dispatch' && inputs.testflight
-    needs: simulator
+    needs: ipa
     runs-on: macos-latest
     timeout-minutes: 45
     environment: testflight

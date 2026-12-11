@@ -86,8 +86,35 @@ the Xcode project.
 it from Xcode.
 
 **Without a Mac:** the [`iOS beta` workflow](../.github/workflows/ios.yml) runs on
-GitHub's macOS runners. Every push touching `mobile/` makes an unsigned simulator
-build. To ship to TestFlight:
+GitHub's macOS runners (free for public repositories). Every push touching
+`mobile/` builds an unsigned `LearnHarnessBeta-unsigned.ipa`, kept as a run artifact.
+
+### Free: sideload with AltStore or SideStore
+
+No paid developer account is needed: these tools sign the app with your normal
+Apple ID when they install it.
+
+1. Get the IPA. Actions → iOS beta → **Run workflow** (keep "Publish" ticked). The file
+   then appears on the [`ios-beta` pre-release](https://github.com/xtreaptor/learnharness-mobile/releases/tag/ios-beta),
+   which you can open on the phone. Or download it from any run's artifacts (zipped).
+2. Install [AltStore](https://altstore.io) (AltServer runs on Windows and macOS) or
+   [SideStore](https://sidestore.io) on your iPhone, following their guides. Sign in
+   with your Apple ID when asked. A secondary Apple ID works too.
+3. Install the IPA. In AltStore or SideStore, open My Apps → **+** and pick the
+   downloaded `.ipa`. With AltServer on Windows, you can also shift-click its tray icon → Sideload .ipa.
+4. On the iPhone, turn on Settings → Privacy & Security → **Developer Mode** if iOS
+   asks for it, then open the app.
+
+Free Apple ID limits, set by Apple: an installed app **expires after 7 days**
+unless refreshed, and you can have at most 3 sideloaded apps. AltStore and SideStore
+refresh in the background (AltStore needs AltServer running on the same Wi-Fi;
+SideStore refreshes on the phone). An expired app keeps its data: refresh it, or
+install the IPA again over it, and it opens still paired. If you delete the app,
+pair it again with the same code.
+
+### Paid: TestFlight
+
+To ship to TestFlight:
 
 1. Join the [Apple Developer Program](https://developer.apple.com/programs/).
 2. In [App Store Connect](https://appstoreconnect.apple.com), create an app with bundle ID
