@@ -36,6 +36,10 @@ pairing with the same code) or from the phone.
   code and unpairs every device.
 - On Windows, allow Node.js through the firewall on **private** networks when asked.
 - You can set your own code with `LH_COMPANION_TOKEN` (at least 20 characters).
+- `npm run companion -- --desktop-data` serves the installed desktop app's library
+  (its userData `data/` and `auth.json`) instead of the repo's `data/`. It refuses
+  while the desktop app is running, unless you add `--force`. See
+  [the install guide](ios-install.md#use-the-desktop-apps-library).
 
 ## 2. Pair the app
 

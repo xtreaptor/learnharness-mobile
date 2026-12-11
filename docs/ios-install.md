@@ -8,16 +8,27 @@ API keys, chats and knowledge graph. The iPhone app connects to it. Your compute
 has to be on while you use the app.
 
 **You need:**
-- A Windows PC or Mac (these steps use Windows)
+- A Windows, Linux or macOS computer to run LearnHarness
 - An iPhone or iPad and its USB cable
 - A free Apple ID. A spare one made just for sideloading works fine.
 - [Node.js](https://nodejs.org) 24 or newer, and [Git](https://git-scm.com)
+- For installing the app (Part 3), a Windows PC or Mac. Sideloadly doesn't run on
+  Linux, but any Windows PC or Mac works for that one step, even someone else's.
 
 ---
 
 ## Part 1: Set up LearnHarness on your computer (once)
 
-Open PowerShell and run:
+**On Linux,** install Node.js and Git first:
+
+- **Gentoo:** `sudo emerge --ask net-libs/nodejs dev-vcs/git`. Check `node --version`
+  says 24 or newer. If your stable `net-libs/nodejs` is older, accept a newer version
+  for that package in `/etc/portage/package.accept_keywords`.
+- **Debian/Ubuntu:** install Node.js 24 from [nodejs.org](https://nodejs.org) or
+  NodeSource (the distro package is often too old), plus `sudo apt install git`.
+- **Fedora:** `sudo dnf install nodejs git`, then check `node --version`.
+
+Then, in a terminal (PowerShell on Windows), run:
 
 ```powershell
 git clone https://github.com/xtreaptor/learnharness-mobile.git
@@ -37,7 +48,8 @@ In the `learnharness-mobile` folder, run:
 npm run companion
 ```
 
-- If Windows Firewall asks, allow Node.js on **private networks**.
+- If Windows Firewall asks, allow Node.js on **private networks**. On Linux with a
+  firewall (firewalld, ufw, nftables), allow TCP port 3000 from your local network.
 - It prints a **pairing code** and the **server address**, for example
   `http://192.168.1.20:3000`. Keep this window open: the app only works while
   it runs.
@@ -83,6 +95,44 @@ Next time it connects automatically. To switch servers, reopen the app and tap
 **Change server** while it says "Connecting…".
 
 ---
+
+## Your chats and graph: one library, no syncing
+
+There's nothing to sync. The phone shows LearnHarness from your computer directly,
+so chats, the knowledge graph, settings and keys exist only once: on the computer.
+Changes on the phone show up on the computer immediately, and the other way round.
+
+### Use the desktop app's library
+
+The installed desktop app (the installer or AppImage from learnharness.ai) keeps
+its library in its own folder. By default the companion server uses the repo's
+`data/` folder instead, so desktop chats wouldn't appear on the phone. To share the
+desktop app's library:
+
+```sh
+npm run companion -- --desktop-data
+```
+
+It finds the desktop app's folder automatically:
+
+| System | Folder |
+| --- | --- |
+| Windows | `%APPDATA%\LearnHarness` |
+| Linux (including Gentoo) | `~/.config/LearnHarness` (or `$XDG_CONFIG_HOME/LearnHarness`) |
+| macOS | `~/Library/Application Support/LearnHarness` |
+
+Your chats, graph, settings and API keys come along. Subscription sign-ins (such
+as ChatGPT) belong to the desktop app and don't carry over: use API keys on the
+phone.
+
+- **Quit the desktop app first.** Two servers must never write the same chats, so
+  `--desktop-data` refuses to start while the desktop app is open. If it says the
+  app is running but it isn't (after a crash), add `--force`.
+- **Use matching versions.** This fork follows upstream LearnHarness. If your desktop
+  app is much newer than this checkout, run `git pull` and `npm run build` first,
+  so both understand the same data.
+- The phone's pairing code is then stored in the desktop app's folder, as
+  `data/companion-token`.
 
 ## Use it away from home (optional)
 

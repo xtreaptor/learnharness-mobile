@@ -2,7 +2,12 @@
 // Mobile fork: serve LearnHarness to the iOS companion app.
 //
 //   npm run build            (once, and after pulling changes)
-//   npm run companion        [-- --port 3000] [-- --reset]
+//   npm run companion        [-- --port 3000] [-- --reset] [-- --desktop-data [--force]]
+//
+// --desktop-data serves the installed desktop app's chats, graph, settings and
+// API keys (its userData folder) instead of the repo's data/, so the phone and
+// the desktop app share one library. It refuses while the desktop app is open
+// (two servers must never write the same files); --force skips that check.
 //
 // Listens on every network interface, but every page and API request must
 // carry the pairing code (see src/server/desktop-access.ts). The code is kept
@@ -10,8 +15,8 @@
 // --reset makes a new one and unpairs every device.
 import { randomInt } from "node:crypto";
 import { spawn } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { networkInterfaces } from "node:os";
+import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
+import { homedir, networkInterfaces } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -37,6 +42,62 @@ function newCode() {
 	return code;
 }
 const grouped = (code) => code.match(/.{1,4}/g).join("-");
+
+// The desktop app's userData folder: Electron's appData + "LearnHarness"
+// (electron/main.cjs sets the name; data/ and auth.json live inside).
+function desktopUserData() {
+	if (process.platform === "win32") return path.join(process.env.APPDATA ?? path.join(homedir(), "AppData", "Roaming"), "LearnHarness");
+	if (process.platform === "darwin") return path.join(homedir(), "Library", "Application Support", "LearnHarness");
+	const config = process.env.XDG_CONFIG_HOME && path.isAbsolute(process.env.XDG_CONFIG_HOME) ? process.env.XDG_CONFIG_HOME : path.join(homedir(), ".config");
+	return path.join(config, "LearnHarness");
+}
+
+// True while the desktop app runs: Chromium holds a lock in its user-data dir
+// (Windows: an exclusively opened "lockfile"; Linux/macOS: a "SingletonLock"
+// symlink to "<host>-<pid>"; a stale one from a crash points at a dead pid).
+function desktopAppRunning(userData) {
+	if (process.platform === "win32") {
+		const lock = path.join(userData, "lockfile");
+		if (!existsSync(lock)) return false;
+		try {
+			closeSync(openSync(lock, "r+"));
+			return false;
+		} catch (error) {
+			return error.code === "EBUSY" || error.code === "EPERM" || error.code === "EACCES";
+		}
+	}
+	let target;
+	try {
+		target = readlinkSync(path.join(userData, "SingletonLock"));
+	} catch {
+		return false;
+	}
+	const pid = Number(target.split("-").pop());
+	if (!Number.isInteger(pid) || pid <= 0) return true;
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (error) {
+		return error.code === "EPERM";
+	}
+}
+
+if (args.includes("--desktop-data")) {
+	const userData = desktopUserData();
+	if (!existsSync(path.join(userData, "data"))) {
+		console.error(`No desktop app data found at ${path.join(userData, "data")}.`);
+		console.error("Open the LearnHarness desktop app once, or run without --desktop-data.");
+		process.exit(1);
+	}
+	if (!args.includes("--force") && desktopAppRunning(userData)) {
+		console.error("The LearnHarness desktop app is running. Quit it first: two servers must not write the same chats.");
+		console.error("(If it isn't running, a crash may have left its lock behind. Add --force.)");
+		process.exit(1);
+	}
+	process.env.LH_DATA_DIR = path.join(userData, "data");
+	process.env.LH_AUTH_FILE = path.join(userData, "auth.json");
+	console.log(`Using the desktop app's library: ${userData}`);
+}
 
 const dataRoot = process.env.LH_DATA_DIR ? path.resolve(process.env.LH_DATA_DIR) : path.join(root, "data");
 const tokenFile = path.join(dataRoot, "companion-token");
