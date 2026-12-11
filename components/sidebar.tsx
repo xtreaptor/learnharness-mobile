@@ -63,6 +63,9 @@ import type { ChatGPTControlBridge, NativeSubscriptionControlBridge } from "@/sr
 import type { UpdateState } from "@/components/settings/update-settings.tsx";
 import { FilePathDropZone } from "@/components/file-path-drop-zone";
 const SIDEBAR_AUTOCLOSE = 928;
+/** Mobile fork: below this width (phones, not tablets) the sidebar is a drawer. */
+const PHONE_MAX_WIDTH = 640;
+const isPhoneWidth = () => !IS_ELECTRON && typeof window !== "undefined" && window.innerWidth < PHONE_MAX_WIDTH;
 
 // Module scope, guarded for SSR (the server has no navigator).
 const IS_ELECTRON = typeof navigator !== "undefined" && navigator.userAgent.includes("Electron");
@@ -151,11 +154,19 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 		void window.lh?.getZoom?.().then(setZoomVar);
 
 		const stored = localStorage.getItem(STORAGE_KEY);
-		// Default: open (first run introduces the sidebar).
-		setOpen(stored === null ? true : stored === "1");
+		// Default: open (first run introduces the sidebar). Mobile fork: on a
+		// phone-width screen it starts closed and acts as a drawer, since the
+		// open sidebar leaves the page only a sliver.
+		setOpen(isPhoneWidth() ? false : stored === null ? true : stored === "1");
 		setMounted(true);
 		return () => off?.();
 	}, []);
+
+	// Mobile fork: on a phone, picking a session or page closes the drawer.
+	const pathname = usePathname();
+	useEffect(() => {
+		if (isPhoneWidth()) setOpen(false);
+	}, [pathname]);
 
 	// Narrow-window auto-close/auto-restore (see SIDEBAR_AUTOCLOSE note):
 	// fires only on actual resizes — a boolean compare, no layout work.

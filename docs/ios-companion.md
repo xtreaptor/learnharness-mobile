@@ -67,8 +67,9 @@ Tests: `tests/companion-access.test.ts`.
 
 ## Known beta limitations
 
-- The UI is the desktop UI. It works on a phone but isn't yet laid out for small
-  screens. An iPad in landscape is the best experience for now.
+- The UI is the desktop UI. On phones the sidebar starts closed and closes after
+  you pick a session, so it acts like a drawer. Other screens (settings, the graph)
+  aren't laid out for small screens yet. An iPad is the best experience for now.
 - File attachments by path (a desktop-app feature) aren't available. Subscription
   sign-ins that need the desktop app's browser aren't either. Use API keys,
   or connect subscriptions from the computer.

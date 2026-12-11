@@ -39,7 +39,12 @@ it("Proxy retains API roots, siblings, endpoint lookalikes and all other API rou
 		"/api/plugins/document-one/other/documents/markdown", "/api/plugins/documents/markdown",
 		"/api/graph/import", "/api/events", "/api/chat", "/api/settings/models", "/api/chats/scratch/markdown",
 	]) assert.equal(proxyMatches(path), true, path);
+	// Mobile fork: non-API paths now match the page matcher (companion-mode
+	// pairing); the proxy passes them through unless companion mode is on.
 	for (const path of ["/", "/chat/new", "/apix", "/api-other/plugins/document-one/documents/markdown"]) {
+		assert.equal(proxyMatches(path), true, path);
+	}
+	for (const path of [documentPath, `${documentPath}/`, "/companion", "/_next/static/chunks/app.js"]) {
 		assert.equal(proxyMatches(path), false, path);
 	}
 });
