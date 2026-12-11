@@ -52,9 +52,10 @@
 	     LAN or Tailscale; it serves no TLS. Web content only, not app code. -->
 	<key>NSAppTransportSecurity</key>
 	<dict>
-		<key>NSAllowsArbitraryLoadsInWebContent</key>
-		<true/>
-		<key>NSAllowsLocalNetworking</key>
+		<!-- Plain HTTP to the user's own server at any address (LAN or Tailscale's
+		     100.x range), for the web view and the app's native reachability check.
+		     Only this key: iOS ignores it if the narrower ATS keys are present. -->
+		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
