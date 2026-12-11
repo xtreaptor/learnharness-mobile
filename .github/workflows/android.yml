@@ -105,9 +105,5 @@ jobs:
           # (The iOS build stays a pre-release, so it never counts as "latest".)
           gh release create "android-v$version" LearnHarnessBeta.apk --latest --title "Android beta $version" --notes "$notes" --target "$GITHUB_SHA"
           # Keep the fixed android-beta link working for older instructions.
-          if gh release view android-beta >/dev/null 2>&1; then
-            gh release upload android-beta LearnHarnessBeta.apk --clobber
-            gh release edit android-beta --notes "$notes" --target "$GITHUB_SHA"
-          else
-            gh release create android-beta LearnHarnessBeta.apk --prerelease --title "Android beta" --notes "$notes" --target "$GITHUB_SHA"
-          fi
+          gh release delete android-beta --yes --cleanup-tag >/dev/null 2>&1 || true
+          gh release create android-beta LearnHarnessBeta.apk --prerelease --title "Android beta" --notes "$notes" --target "$GITHUB_SHA"

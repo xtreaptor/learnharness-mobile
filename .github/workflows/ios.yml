@@ -81,13 +81,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          notes="Unsigned build ${{ github.run_number }} of the iOS companion app (commit ${GITHUB_SHA::7}). Sideload it with AltStore or SideStore; see docs/ios-companion.md."
-          if gh release view ios-beta >/dev/null 2>&1; then
-            gh release upload ios-beta LearnHarnessBeta-unsigned.ipa --clobber
-            gh release edit ios-beta --notes "$notes" --target "$GITHUB_SHA"
-          else
-            gh release create ios-beta LearnHarnessBeta-unsigned.ipa --prerelease --title "iOS beta (sideload)" --notes "$notes" --target "$GITHUB_SHA"
-          fi
+          notes="Unsigned build ${{ github.run_number }} of the iOS companion app (commit ${GITHUB_SHA::7}). Install it with Sideloadly; see docs/ios-install.md."
+          # Replace the release instead of editing it, so its date, notes and
+          # tag always show the newest build.
+          gh release delete ios-beta --yes --cleanup-tag >/dev/null 2>&1 || true
+          gh release create ios-beta LearnHarnessBeta-unsigned.ipa --prerelease --title "iOS beta (sideload)" --notes "$notes" --target "$GITHUB_SHA"
 
   testflight:
     name: TestFlight upload
