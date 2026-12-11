@@ -3,8 +3,9 @@
 > on your computer (`npm run companion`), and the phone app pairs with it over your network.
 > - **iPhone/iPad:** [free install guide](docs/ios-install.md), with the app on the
 >   [ios-beta release](https://github.com/xtreaptor/learnharness-mobile/releases/tag/ios-beta)
-> - **Android:** [install guide](docs/android-install.md), with the APK on the
->   [android-beta release](https://github.com/xtreaptor/learnharness-mobile/releases/tag/android-beta)
+> - **Android:** [install guide](docs/android-install.md), with automatic updates via
+>   [Obtainium](https://obtainium.imranr.dev). The APK is on the
+>   [latest release](https://github.com/xtreaptor/learnharness-mobile/releases/latest).
 >
 > Security notes, building and TestFlight are in [docs/ios-companion.md](docs/ios-companion.md).
 > The rest of this README is upstream's.

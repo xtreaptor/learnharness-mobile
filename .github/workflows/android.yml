@@ -2,7 +2,8 @@ name: Android beta
 
 # Builds the Android companion app (mobile/) as an installable APK.
 #  - Every push/PR touching mobile/: APK kept as a run artifact.
-#  - Manual run with "publish" checked: also put it on the android-beta pre-release.
+#  - Manual run with "publish" checked: also publish it as release android-v0.1.<run>
+#    (marked latest, which Obtainium tracks) and on the android-beta pre-release.
 # Signed with the permanent key from the ANDROID_KEYSTORE_* secrets when they
 # exist (scripts/android-signing-setup.ps1), so updates install over the old app.
 # Without them it falls back to a throwaway debug key: updates then need an
@@ -17,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Publish the APK to the android-beta pre-release"
+        description: "Publish the APK as a new release (for Obtainium and download links)"
         type: boolean
         default: true
 
@@ -69,6 +70,7 @@ jobs:
         working-directory: mobile/android
         env:
           LH_VERSION_CODE: ${{ github.run_number }}
+          LH_VERSION_NAME: 0.1.${{ github.run_number }}
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
@@ -82,13 +84,27 @@ jobs:
           name: LearnHarnessBeta-apk
           path: LearnHarnessBeta.apk
           retention-days: 30
-      - name: Publish to the android-beta pre-release
+      - name: Publish the release
         if: github.event_name == 'workflow_dispatch' && inputs.publish
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          notes="Build ${{ github.run_number }} of the Android companion app (commit ${GITHUB_SHA::7}). Install it on your phone; see docs/android-install.md."
+          version="0.1.${{ github.run_number }}"
+          # LH_ANDROID_KEYSTORE was exported by "Load the signing key" when the secrets exist.
+          signing="Signed with the permanent release key: installs as an update over earlier builds."
+          if [ -z "$LH_ANDROID_KEYSTORE" ]; then
+            signing="WARNING: signed with a throwaway key. Uninstall the previous build before installing this one."
+          fi
+          notes="$(printf '%s\n\n%s\n\n%s\n' \
+            "LearnHarness Beta for Android, version $version (commit ${GITHUB_SHA::7})." \
+            "$signing" \
+            "Install and automatic updates with Obtainium: docs/android-install.md")"
+          # A versioned, normal (non-pre-) release per build: Obtainium tracks
+          # the latest release and compares its tag with the app's version name.
+          # (The iOS build stays a pre-release, so it never counts as "latest".)
+          gh release create "android-v$version" LearnHarnessBeta.apk --latest --title "Android beta $version" --notes "$notes" --target "$GITHUB_SHA"
+          # Keep the fixed android-beta link working for older instructions.
           if gh release view android-beta >/dev/null 2>&1; then
             gh release upload android-beta LearnHarnessBeta.apk --clobber
             gh release edit android-beta --notes "$notes" --target "$GITHUB_SHA"

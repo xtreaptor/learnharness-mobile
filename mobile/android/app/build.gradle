@@ -13,9 +13,11 @@ android {
     defaultConfig {
         applicationId "io.github.xtreaptor.learnharness"
         minSdkVersion rootProject.ext.minSdkVersion
-        // CI passes the workflow run number so every build installs as an update.
+        // CI passes the workflow run number so every build installs as an update,
+        // and a matching version name (0.1.<run>) that Obtainium compares with
+        // the release tag (android-v0.1.<run>).
         versionCode((System.getenv("LH_VERSION_CODE") ?: "1").toInteger())
-        versionName "0.1.0"
+        versionName(System.getenv("LH_VERSION_NAME") ?: "0.1.0")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
